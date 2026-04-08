@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "feNZ-R4hITHy3Y-otzRu4"
+uri = "file://artifacts/agenda-app/assets/images/icon.png"
+type = "image"
+title = "agenda app icon"
