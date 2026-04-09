@@ -1,9 +1,13 @@
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
   FlatList,
   Platform,
   StyleSheet,
   Text,
+  TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
 import CalendarView from "@/components/CalendarView";
@@ -20,12 +24,14 @@ function todayStr() {
 
 export default function HomeScreen() {
   const colors = useColors();
-  const { getTasksForDate } = useAgenda();
+  const { getTasksForDate, searchTasks } = useAgenda();
   const [selectedDate, setSelectedDate] = useState(todayStr());
   const [modalVisible, setModalVisible] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
 
-  const tasks = getTasksForDate(selectedDate);
+  const tasks = searchQuery ? searchTasks(searchQuery) : getTasksForDate(selectedDate);
 
   function handleAddTask() {
     setEditingTask(null);
@@ -37,21 +43,68 @@ export default function HomeScreen() {
     setModalVisible(true);
   }
 
+  function toggleSearch() {
+    Haptics.selectionAsync();
+    setShowSearch((s) => !s);
+    setSearchQuery("");
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.searchBar, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
+        {showSearch ? (
+          <View style={[styles.searchInput, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+            <Feather name="search" size={16} color={colors.mutedForeground} />
+            <TextInput
+              style={[styles.searchText, { color: colors.foreground }]}
+              placeholder="Buscar eventos..."
+              placeholderTextColor={colors.mutedForeground}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoFocus
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery("")}>
+                <Feather name="x" size={16} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : (
+          <Text style={[styles.screenTitle, { color: colors.foreground }]}>Agenda</Text>
+        )}
+        <TouchableOpacity onPress={toggleSearch} style={styles.searchToggle}>
+          <Feather name={showSearch ? "x" : "search"} size={20} color={colors.primary} />
+        </TouchableOpacity>
+      </View>
+
       <FlatList
         data={tasks}
         keyExtractor={(t) => t.id}
         ListHeaderComponent={
           <>
-            <CalendarView selectedDate={selectedDate} onSelectDate={setSelectedDate} />
-            <DayDetailHeader date={selectedDate} onAddTask={handleAddTask} />
+            {!showSearch && (
+              <CalendarView selectedDate={selectedDate} onSelectDate={setSelectedDate} />
+            )}
+            {!showSearch && (
+              <DayDetailHeader date={selectedDate} onAddTask={handleAddTask} />
+            )}
+            {showSearch && searchQuery.length > 0 && (
+              <View style={[styles.searchResultHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.searchResultText, { color: colors.mutedForeground }]}>
+                  {tasks.length} resultado{tasks.length !== 1 ? "s" : ""} para "{searchQuery}"
+                </Text>
+              </View>
+            )}
             {tasks.length === 0 && (
               <View style={styles.empty}>
-                <Text style={[styles.emptyIcon, { color: colors.mutedForeground }]}>📋</Text>
-                <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Sem tarefas</Text>
+                <Feather name={showSearch ? "search" : "calendar"} size={40} color={colors.mutedForeground} />
+                <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+                  {showSearch ? "Nenhum resultado" : "Sem eventos"}
+                </Text>
                 <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-                  Toque em "+" para adicionar uma tarefa neste dia
+                  {showSearch
+                    ? "Tente outro termo de busca"
+                    : "Toque em + para adicionar um evento neste dia"}
                 </Text>
               </View>
             )}
@@ -64,6 +117,16 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       />
 
+      {!showSearch && (
+        <TouchableOpacity
+          style={[styles.fab, { backgroundColor: colors.primary }]}
+          onPress={handleAddTask}
+          activeOpacity={0.8}
+        >
+          <Feather name="plus" size={26} color="#fff" />
+        </TouchableOpacity>
+      )}
+
       <TaskModal
         visible={modalVisible}
         selectedDate={selectedDate}
@@ -75,26 +138,46 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  empty: {
+  container: { flex: 1 },
+  searchBar: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingTop: 40,
-    paddingHorizontal: 40,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
-  emptyIcon: {
-    fontSize: 40,
-    marginBottom: 12,
+  screenTitle: { fontSize: 22, fontWeight: "800", flex: 1 },
+  searchInput: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-  emptyDesc: {
-    fontSize: 14,
-    textAlign: "center",
-    lineHeight: 20,
+  searchText: { flex: 1, fontSize: 15 },
+  searchToggle: { padding: 4 },
+  searchResultHeader: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  searchResultText: { fontSize: 13 },
+  empty: { alignItems: "center", paddingTop: 48, paddingHorizontal: 40, gap: 8 },
+  emptyTitle: { fontSize: 18, fontWeight: "700", marginTop: 8 },
+  emptyDesc: { fontSize: 14, textAlign: "center", lineHeight: 20 },
+  fab: {
+    position: "absolute",
+    bottom: Platform.OS === "web" ? 100 : 100,
+    right: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#4f46e5",
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
   },
 });

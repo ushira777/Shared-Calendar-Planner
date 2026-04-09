@@ -1,5 +1,4 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as ImagePicker from "expo-image-picker";
 import React, {
   createContext,
   useCallback,
@@ -9,6 +8,15 @@ import React, {
 } from "react";
 
 export type TaskStatus = "pending" | "done";
+export type TaskPriority = "low" | "medium" | "high";
+export type TaskColor =
+  | "#4f46e5"
+  | "#ef4444"
+  | "#f59e0b"
+  | "#10b981"
+  | "#ec4899"
+  | "#8b5cf6"
+  | "#0ea5e9";
 
 export type Task = {
   id: string;
@@ -16,7 +24,11 @@ export type Task = {
   description: string;
   date: string;
   time: string;
+  endTime: string;
   status: TaskStatus;
+  priority: TaskPriority;
+  color: TaskColor;
+  location: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -38,36 +50,50 @@ type AgendaContextValue = {
   dayBackgrounds: DayBackground[];
   currentUser: User;
   users: User[];
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
   addTask: (task: Omit<Task, "id" | "createdAt" | "updatedAt" | "createdBy">) => void;
   updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
   toggleTaskStatus: (id: string) => void;
-  setDayBackground: (date: string) => Promise<void>;
+  setDayBackgroundUri: (date: string, uri: string) => void;
   removeDayBackground: (date: string) => void;
   getDayBackground: (date: string) => string | null;
   getTasksForDate: (date: string) => Task[];
+  searchTasks: (query: string) => Task[];
 };
 
 const AgendaContext = createContext<AgendaContextValue | null>(null);
 
-const TASKS_KEY = "agenda_tasks";
+const TASKS_KEY = "agenda_tasks_v2";
 const BG_KEY = "agenda_backgrounds";
-const USER_KEY = "agenda_current_user";
 
 const DEFAULT_USERS: User[] = [
-  { id: "u1", name: "Você", avatar: "U" },
+  { id: "u1", name: "Você", avatar: "V" },
   { id: "u2", name: "Maria", avatar: "M" },
   { id: "u3", name: "João", avatar: "J" },
 ];
+
+function generateId() {
+  return Date.now().toString() + Math.random().toString(36).substr(2, 9);
+}
+
+function todayIso() {
+  return new Date().toISOString().split("T")[0];
+}
 
 const SAMPLE_TASKS: Task[] = [
   {
     id: "t1",
     title: "Reunião de equipe",
     description: "Revisão das metas mensais",
-    date: new Date().toISOString().split("T")[0],
+    date: todayIso(),
     time: "10:00",
+    endTime: "11:00",
     status: "pending",
+    priority: "high",
+    color: "#4f46e5",
+    location: "Sala de reunião",
     createdBy: "u2",
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -76,23 +102,39 @@ const SAMPLE_TASKS: Task[] = [
     id: "t2",
     title: "Almoço com cliente",
     description: "Restaurante do centro",
-    date: new Date().toISOString().split("T")[0],
+    date: todayIso(),
     time: "12:30",
+    endTime: "14:00",
     status: "done",
+    priority: "medium",
+    color: "#10b981",
+    location: "Restaurante Central",
+    createdBy: "u1",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "t3",
+    title: "Enviar relatório",
+    description: "Relatório mensal para a diretoria",
+    date: todayIso(),
+    time: "16:00",
+    endTime: "17:00",
+    status: "pending",
+    priority: "high",
+    color: "#ef4444",
+    location: "",
     createdBy: "u1",
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },
 ];
 
-function generateId() {
-  return Date.now().toString() + Math.random().toString(36).substr(2, 9);
-}
-
 export function AgendaProvider({ children }: { children: React.ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>(SAMPLE_TASKS);
   const [dayBackgrounds, setDayBackgrounds] = useState<DayBackground[]>([]);
   const [currentUser] = useState<User>(DEFAULT_USERS[0]);
+  const [searchQuery, setSearchQuery] = useState("");
   const users = DEFAULT_USERS;
 
   useEffect(() => {
@@ -177,26 +219,13 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     [tasks]
   );
 
-  const setDayBackground = useCallback(
-    async (date: string) => {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== "granted") return;
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: "images",
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        const uri = result.assets[0].uri;
-        const updated = [
-          ...dayBackgrounds.filter((b) => b.date !== date),
-          { date, uri },
-        ];
-        saveBackgrounds(updated);
-      }
+  const setDayBackgroundUri = useCallback(
+    (date: string, uri: string) => {
+      const updated = [
+        ...dayBackgrounds.filter((b) => b.date !== date),
+        { date, uri },
+      ];
+      saveBackgrounds(updated);
     },
     [dayBackgrounds]
   );
@@ -222,6 +251,20 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     [tasks]
   );
 
+  const searchTasks = useCallback(
+    (query: string): Task[] => {
+      if (!query.trim()) return [];
+      const q = query.toLowerCase();
+      return tasks.filter(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.description.toLowerCase().includes(q) ||
+          t.location.toLowerCase().includes(q)
+      );
+    },
+    [tasks]
+  );
+
   return (
     <AgendaContext.Provider
       value={{
@@ -229,14 +272,17 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
         dayBackgrounds,
         currentUser,
         users,
+        searchQuery,
+        setSearchQuery,
         addTask,
         updateTask,
         deleteTask,
         toggleTaskStatus,
-        setDayBackground,
+        setDayBackgroundUri,
         removeDayBackground,
         getDayBackground,
         getTasksForDate,
+        searchTasks,
       }}
     >
       {children}

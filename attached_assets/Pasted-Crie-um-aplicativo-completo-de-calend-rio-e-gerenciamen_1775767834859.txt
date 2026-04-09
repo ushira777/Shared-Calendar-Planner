@@ -1,0 +1,96 @@
+Crie um aplicativo completo de calendário e gerenciamento de tarefas inspirado no Google Calendar, com design moderno, responsivo e profissional.
+
+🔹 OBJETIVO:
+Permitir que usuários organizem sua rotina com eventos, tarefas, lembretes e notificações.
+
+🔹 FUNCIONALIDADES PRINCIPAIS:
+
+1. AUTENTICAÇÃO
+- Login com email e senha
+- Cadastro de usuário
+- Recuperação de senha
+- Login com Google (opcional)
+
+2. DASHBOARD PRINCIPAL
+- Visualização do calendário:
+  - Modo diário
+  - Modo semanal
+  - Modo mensal
+- Destaque para o dia atual
+- Navegação entre datas
+
+3. CRIAÇÃO DE EVENTOS
+- Botão "+"
+- Campos:
+  - Título do evento
+  - Descrição
+  - Data
+  - Hora inicial e final
+  - Localização
+  - Cor do evento
+- Opção de evento recorrente (diário, semanal, mensal)
+
+4. LEMBRETES E NOTIFICAÇÕES
+- Notificações antes do evento (10 min, 30 min, 1h, 1 dia)
+- Alertas visuais e sonoros
+
+5. LISTA DE TAREFAS (TO-DO)
+- Criar tarefas separadas do calendário
+- Marcar como concluída
+- Prioridade (baixa, média, alta)
+
+6. SINCRONIZAÇÃO
+- Salvar dados no banco de dados
+- Sincronização em tempo real (WebSocket ou Firebase)
+
+7. FILTROS
+- Filtrar por tipo de evento
+- Filtrar por data
+- Buscar eventos
+
+8. PERFIL DO USUÁRIO
+- Editar nome
+- Foto de perfil
+- Preferências de notificação
+
+9. RESPONSIVIDADE
+- Funcionar em:
+  - Desktop
+  - Tablet
+  - Mobile
+
+🔹 DESIGN:
+- Interface moderna estilo Google Calendar
+- Tema claro e escuro
+- Cores suaves e organizadas
+- Uso de cards e sombras leves
+
+🔹 TECNOLOGIAS:
+- Frontend: React + TailwindCSS
+- Backend: Node.js + Express
+- Banco de dados: PostgreSQL ou Firebase
+- Autenticação: JWT
+- Notificações: Firebase Cloud Messaging
+
+🔹 DIFERENCIAIS (IMPORTANTE):
+- Arrastar e soltar eventos (drag and drop)
+- Visual tipo agenda por horário
+- Marcação rápida clicando no dia
+- Integração com WhatsApp (enviar lembrete)
+- Integração com API de mapas (localização do evento)
+
+🔹 ESTRUTURA DO PROJETO:
+- /frontend
+- /backend
+- /components
+- /pages
+- /services
+- /database
+
+🔹 EXTRA:
+- Criar código organizado e escalável
+- Comentar funções principais
+- Interface intuitiva para iniciantes
+
+🔹 OBJETIVO FINAL:
+Entregar um app funcional, bonito e pronto para uso real, semelhante ao Google Calendar, com foco em produtividade e organização pessoal.

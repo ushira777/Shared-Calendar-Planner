@@ -1,7 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import React, { useMemo, useState } from "react";
 import {
+  Alert,
   ImageBackground,
   StyleSheet,
   Text,
@@ -26,9 +28,29 @@ function toDateString(year: number, month: number, day: number) {
   return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+async function pickImage(): Promise<string | null> {
+  try {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permissão necessária", "Permita acesso à galeria para adicionar foto de fundo.");
+      return null;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: "images",
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]) {
+      return result.assets[0].uri;
+    }
+  } catch {}
+  return null;
+}
+
 export default function CalendarView({ selectedDate, onSelectDate }: Props) {
   const colors = useColors();
-  const { getTasksForDate, getDayBackground, setDayBackground } = useAgenda();
+  const { getTasksForDate, getDayBackground, setDayBackgroundUri } = useAgenda();
 
   const today = new Date();
   const [viewYear, setViewYear] = useState(today.getFullYear());
@@ -62,10 +84,13 @@ export default function CalendarView({ selectedDate, onSelectDate }: Props) {
     onSelectDate(toDateString(viewYear, viewMonth, day));
   }
 
-  function handleDayLongPress(day: number) {
+  async function handleDayLongPress(day: number) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const dateStr = toDateString(viewYear, viewMonth, day);
-    setDayBackground(dateStr);
+    const uri = await pickImage();
+    if (uri) {
+      setDayBackgroundUri(dateStr, uri);
+    }
   }
 
   return (
@@ -99,6 +124,7 @@ export default function CalendarView({ selectedDate, onSelectDate }: Props) {
           const hasPending = dayTasks.some((t) => t.status === "pending");
           const hasDone = dayTasks.some((t) => t.status === "done");
           const bg = getDayBackground(dateStr);
+          const taskColor = dayTasks[0]?.color;
 
           return (
             <TouchableOpacity
@@ -130,7 +156,7 @@ export default function CalendarView({ selectedDate, onSelectDate }: Props) {
                 <View
                   style={[
                     styles.dayInner,
-                    isSelected && { backgroundColor: colors.primary, borderRadius: 10 },
+                    isSelected && { backgroundColor: taskColor ?? colors.primary, borderRadius: 10 },
                     isToday && !isSelected && { borderColor: colors.primary, borderWidth: 2, borderRadius: 10 },
                   ]}
                 >
@@ -146,7 +172,7 @@ export default function CalendarView({ selectedDate, onSelectDate }: Props) {
                   {(hasPending || hasDone) && (
                     <View style={styles.dots}>
                       {hasPending && <View style={[styles.dot, { backgroundColor: isSelected ? "#fff" : colors.pending }]} />}
-                      {hasDone && <View style={[styles.dot, { backgroundColor: isSelected ? "#ffffffaa" : colors.done }]} />}
+                      {hasDone && <View style={[styles.dot, { backgroundColor: isSelected ? "#ffffff88" : colors.done }]} />}
                     </View>
                   )}
                 </View>
@@ -164,53 +190,15 @@ export default function CalendarView({ selectedDate, onSelectDate }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    marginHorizontal: 16,
-    marginTop: 12,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  navBtn: {
-    padding: 6,
-  },
-  monthYear: {
-    fontSize: 17,
-    fontWeight: "700",
-  },
-  weekRow: {
-    flexDirection: "row",
-    marginBottom: 6,
-  },
-  weekDay: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 11,
-    fontWeight: "600",
-    textTransform: "uppercase",
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  dayCell: {
-    width: "14.28%",
-    aspectRatio: 1,
-    padding: 2,
-  },
-  dayInner: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    overflow: "hidden",
-  },
+  container: { borderRadius: 16, borderWidth: 1, padding: 16, marginHorizontal: 16, marginTop: 12 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  navBtn: { padding: 6 },
+  monthYear: { fontSize: 17, fontWeight: "700" },
+  weekRow: { flexDirection: "row", marginBottom: 6 },
+  weekDay: { flex: 1, textAlign: "center", fontSize: 11, fontWeight: "600", textTransform: "uppercase" },
+  grid: { flexDirection: "row", flexWrap: "wrap" },
+  dayCell: { width: "14.28%", aspectRatio: 1, padding: 2 },
+  dayInner: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 10, overflow: "hidden" },
   dayBgOverlay: {
     flex: 1,
     width: "100%",
@@ -219,24 +207,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.35)",
     borderRadius: 10,
   },
-  dayNum: {
-    fontSize: 13,
-    fontWeight: "500",
-  },
-  dots: {
-    flexDirection: "row",
-    gap: 2,
-    marginTop: 2,
-  },
-  dot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-  },
-  hint: {
-    fontSize: 10,
-    textAlign: "center",
-    marginTop: 10,
-    opacity: 0.7,
-  },
+  dayNum: { fontSize: 13, fontWeight: "500" },
+  dots: { flexDirection: "row", gap: 2, marginTop: 2 },
+  dot: { width: 4, height: 4, borderRadius: 2 },
+  hint: { fontSize: 10, textAlign: "center", marginTop: 10, opacity: 0.7 },
 });

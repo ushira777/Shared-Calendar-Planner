@@ -1,7 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import React from "react";
 import {
+  Alert,
   ImageBackground,
   StyleSheet,
   Text,
@@ -12,19 +14,34 @@ import { useAgenda } from "@/context/AgendaContext";
 import { useColors } from "@/hooks/useColors";
 
 const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-const MONTHS_SHORT = [
-  "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
-  "Jul", "Ago", "Set", "Out", "Nov", "Dez",
-];
+const MONTHS_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
 type Props = {
   date: string;
   onAddTask: () => void;
 };
 
+async function pickImage(): Promise<string | null> {
+  try {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permissão necessária", "Permita acesso à galeria para adicionar foto de fundo.");
+      return null;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: "images",
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]) return result.assets[0].uri;
+  } catch {}
+  return null;
+}
+
 export default function DayDetailHeader({ date, onAddTask }: Props) {
   const colors = useColors();
-  const { getDayBackground, setDayBackground, removeDayBackground, getTasksForDate } = useAgenda();
+  const { getDayBackground, setDayBackgroundUri, removeDayBackground, getTasksForDate } = useAgenda();
 
   const bg = getDayBackground(date);
   const tasks = getTasksForDate(date);
@@ -41,9 +58,10 @@ export default function DayDetailHeader({ date, onAddTask }: Props) {
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const isToday = date === todayStr;
 
-  function handleChangeBg() {
+  async function handleChangeBg() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setDayBackground(date);
+    const uri = await pickImage();
+    if (uri) setDayBackgroundUri(date, uri);
   }
 
   function handleRemoveBg() {
@@ -97,10 +115,7 @@ export default function DayDetailHeader({ date, onAddTask }: Props) {
             <Feather name="x" size={15} color="#fff" />
           </TouchableOpacity>
         )}
-        <TouchableOpacity
-          style={[styles.addBtn, { backgroundColor: colors.primary }]}
-          onPress={onAddTask}
-        >
+        <TouchableOpacity style={[styles.addBtn, { backgroundColor: colors.primary }]} onPress={onAddTask}>
           <Feather name="plus" size={18} color="#fff" />
         </TouchableOpacity>
       </View>
@@ -110,9 +125,7 @@ export default function DayDetailHeader({ date, onAddTask }: Props) {
   if (bg) {
     return (
       <ImageBackground source={{ uri: bg }} style={styles.container} imageStyle={{ borderRadius: 16 }}>
-        <View style={StyleSheet.absoluteFill}>
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 16 }]} />
-        </View>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 16 }]} />
         {content}
       </ImageBackground>
     );
@@ -126,74 +139,17 @@ export default function DayDetailHeader({ date, onAddTask }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    borderRadius: 16,
-    borderWidth: 1,
-    marginHorizontal: 16,
-    marginTop: 12,
-    overflow: "hidden",
-  },
-  inner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-  },
-  innerWithBg: {
-    backgroundColor: "transparent",
-  },
-  dateSection: {
-    flex: 1,
-  },
-  dayName: {
-    fontSize: 13,
-    fontWeight: "500",
-    marginBottom: 2,
-  },
-  dateNum: {
-    fontSize: 22,
-    fontWeight: "800",
-    marginBottom: 8,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  stat: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 20,
-  },
-  statDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  statText: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  actions: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-  },
-  actionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  container: { borderRadius: 16, borderWidth: 1, marginHorizontal: 16, marginTop: 12, overflow: "hidden" },
+  inner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 },
+  innerWithBg: { backgroundColor: "transparent" },
+  dateSection: { flex: 1 },
+  dayName: { fontSize: 13, fontWeight: "500", marginBottom: 2 },
+  dateNum: { fontSize: 22, fontWeight: "800", marginBottom: 8 },
+  statsRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  stat: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
+  statDot: { width: 6, height: 6, borderRadius: 3 },
+  statText: { fontSize: 11, fontWeight: "600" },
+  actions: { flexDirection: "row", gap: 8, alignItems: "center" },
+  actionBtn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  addBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
 });
