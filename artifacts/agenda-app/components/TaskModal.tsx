@@ -176,7 +176,6 @@ export default function TaskModal({ visible, selectedDate, task, onClose }: Prop
               value={description}
               onChangeText={setDescription}
               multiline
-              numberOfLines={2}
             />
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
             <View style={styles.locationRow}>
